@@ -43,7 +43,7 @@ export default function ClassroomPage() {
   // porque el reloj cruce la hora de fin: el aula solo se cierra manualmente.
   const [hasJoined, setHasJoined] = useState(false)
 
-  const urlClassId = searchParams.get('classId')
+  const urlClassId = searchParams.get('classId') || searchParams.get('lessonId')
   const effectiveClassId = urlClassId || currentClassId
   const isTeacher = session?.user?.roles?.includes(UserRole.TEACHER) || false
 
