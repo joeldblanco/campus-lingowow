@@ -222,15 +222,21 @@ const Demo = () => {
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormItem>
-                          <FormLabel>Teléfono</FormLabel>
-                          <FormControl>
-                            <CountryCodeSelect
-                              value={form.watch('countryCode')}
-                              onChange={(value) => form.setValue('countryCode', value)}
-                              phoneValue={form.watch('phone')}
-                              onPhoneChange={(value) => form.setValue('phone', value)}
-                            />
-                          </FormControl>
+                          <span
+                            className={
+                              form.formState.errors.countryCode || form.formState.errors.phone
+                                ? 'flex items-center gap-2 text-sm leading-none font-medium select-none text-destructive'
+                                : 'flex items-center gap-2 text-sm leading-none font-medium select-none'
+                            }
+                          >
+                            Teléfono
+                          </span>
+                          <CountryCodeSelect
+                            value={form.watch('countryCode')}
+                            onChange={(value) => form.setValue('countryCode', value)}
+                            phoneValue={form.watch('phone')}
+                            onPhoneChange={(value) => form.setValue('phone', value)}
+                          />
                           <FormMessage>
                             {form.formState.errors.countryCode?.message || form.formState.errors.phone?.message}
                           </FormMessage>

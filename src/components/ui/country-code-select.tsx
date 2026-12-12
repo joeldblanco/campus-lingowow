@@ -2,7 +2,8 @@
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Input } from '@/components/ui/input'
-import { FormField, FormItem, FormControl, FormLabel, FormMessage } from '@/components/ui/form'
+import { FormField, FormItem, FormMessage } from '@/components/ui/form'
+import { cn } from '@/lib/utils'
 import { Control, FieldValues, Path } from 'react-hook-form'
 
 interface CountryCode {
@@ -63,13 +64,20 @@ interface CountryCodeSelectProps {
   onChange: (value: string) => void
   phoneValue: string
   onPhoneChange: (value: string) => void
+  groupLabel?: string
 }
 
-export function CountryCodeSelect({ value, onChange, phoneValue, onPhoneChange }: CountryCodeSelectProps) {
+export function CountryCodeSelect({
+  value,
+  onChange,
+  phoneValue,
+  onPhoneChange,
+  groupLabel = 'Teléfono',
+}: CountryCodeSelectProps) {
   return (
-    <div className="flex gap-2">
+    <div role="group" aria-label={groupLabel} className="flex gap-2">
       <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className="w-[140px]">
+        <SelectTrigger className="w-[140px] shrink-0" aria-label="Código de país">
           <SelectValue placeholder="Código">
             {value ? (
               <div className="flex items-center gap-2">
@@ -99,10 +107,12 @@ export function CountryCodeSelect({ value, onChange, phoneValue, onPhoneChange }
       </Select>
 
       <Input
+        type="tel"
+        aria-label="Número de teléfono"
         placeholder="Número de teléfono"
         value={phoneValue}
         onChange={(e) => onPhoneChange(e.target.value)}
-        className="flex-1"
+        className="flex-1 min-w-0"
       />
     </div>
   )
@@ -119,62 +129,69 @@ export function CountryCodeField<T extends FieldValues = FieldValues>({ control,
     <FormField
       control={control}
       name={name}
-      render={({ field }) => (
+      render={({ field, fieldState }) => (
         <FormItem>
-          <FormLabel>{label}</FormLabel>
-          <FormControl>
-            <div className="flex gap-2">
-              <Select
-                value={field.value?.countryCode || ''}
-                onValueChange={(countryCode) => {
-                  field.onChange({
-                    ...field.value,
-                    countryCode
-                  })
-                }}
-              >
-                <SelectTrigger className="w-[140px]">
-                  <SelectValue placeholder="Código">
-                    {field.value?.countryCode ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-muted-foreground">
-                          {field.value.countryCode}
-                        </span>
-                        <span>{countryCodes.find(c => c.abbreviation === field.value.countryCode)?.code}</span>
-                      </div>
-                    ) : (
-                      <span>Código</span>
-                    )}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {countryCodes.map((country) => (
-                    <SelectItem key={country.abbreviation} value={country.abbreviation}>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-muted-foreground w-4">
-                          {country.abbreviation}
-                        </span>
-                        <span>{country.code}</span>
-                        <span className="text-muted-foreground text-xs">{country.name}</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <span
+            className={cn(
+              'flex items-center gap-2 text-sm leading-none font-medium select-none',
+              fieldState.error && 'text-destructive'
+            )}
+          >
+            {label}
+          </span>
+          <div role="group" aria-label={label || 'Teléfono'} className="flex gap-2">
+            <Select
+              value={field.value?.countryCode || ''}
+              onValueChange={(countryCode) => {
+                field.onChange({
+                  ...field.value,
+                  countryCode
+                })
+              }}
+            >
+              <SelectTrigger className="w-[140px] shrink-0" aria-label="Código de país">
+                <SelectValue placeholder="Código">
+                  {field.value?.countryCode ? (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-muted-foreground">
+                        {field.value.countryCode}
+                      </span>
+                      <span>{countryCodes.find(c => c.abbreviation === field.value.countryCode)?.code}</span>
+                    </div>
+                  ) : (
+                    <span>Código</span>
+                  )}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {countryCodes.map((country) => (
+                  <SelectItem key={country.abbreviation} value={country.abbreviation}>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-muted-foreground w-4">
+                        {country.abbreviation}
+                      </span>
+                      <span>{country.code}</span>
+                      <span className="text-muted-foreground text-xs">{country.name}</span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-              <Input
-                placeholder="Número de teléfono"
-                value={field.value?.phoneNumber || ''}
-                onChange={(e) => {
-                  field.onChange({
-                    ...field.value,
-                    phoneNumber: e.target.value
-                  })
-                }}
-                className="flex-1"
-              />
-            </div>
-          </FormControl>
+            <Input
+              type="tel"
+              aria-label="Número de teléfono"
+              placeholder="Número de teléfono"
+              value={field.value?.phoneNumber || ''}
+              onChange={(e) => {
+                field.onChange({
+                  ...field.value,
+                  phoneNumber: e.target.value
+                })
+              }}
+              className="flex-1 min-w-0"
+            />
+          </div>
           <FormMessage />
         </FormItem>
       )}
