@@ -10,6 +10,7 @@ import { Pagination } from '@/components/shop/pagination'
 import { ShopProductCard } from '@/components/shop/product/shop-product-card'
 import { SearchFilters } from '@/components/shop/search-filters'
 import { Button } from '@/components/ui/button'
+import { FetchErrorAlert } from '@/components/shared/fetch-error-alert'
 import { useFilterCourses } from '@/hooks/use-filter-courses'
 import { useShopStore } from '@/stores/useShopStore'
 import { ChevronDown } from 'lucide-react'
@@ -17,7 +18,15 @@ import { useEffect } from 'react'
 import { toast } from 'sonner'
 
 export default function ShopPage() {
-  const { courses: filteredCourses, allCourses, totalPages, loading, totalResults } = useFilterCourses()
+  const {
+    courses: filteredCourses,
+    allCourses,
+    totalPages,
+    loading,
+    totalResults,
+    error,
+    retry,
+  } = useFilterCourses()
   const currentPage = useShopStore((state) => state.currentPage)
   const setCurrentPage = useShopStore((state) => state.setCurrentPage)
   const clearFilters = useShopStore((state) => state.clearFilters)
@@ -76,6 +85,14 @@ export default function ShopPage() {
               {[1, 2, 3].map((i) => (
                 <div key={i} className="h-[500px] bg-gray-200 animate-pulse rounded-3xl" />
               ))}
+            </div>
+          ) : error ? (
+            <div className="rounded-3xl border border-destructive/20 bg-white p-8 shadow-sm">
+              <FetchErrorAlert
+                title="No pudimos cargar el catálogo"
+                description={error}
+                onRetry={retry}
+              />
             </div>
           ) : filteredCourses.length > 0 ? (
             <>
