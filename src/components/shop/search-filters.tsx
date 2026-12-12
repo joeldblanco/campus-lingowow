@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useShopStore } from '@/stores/useShopStore'
+import { MobileFilterSheet } from '@/components/filters/mobile-filter-sheet'
 import { cn } from '@/lib/utils'
 
 const categories = [
@@ -55,6 +56,7 @@ export function SearchFilters() {
 
       {/* Category Filters */}
       <div className="flex gap-3 py-2 flex-wrap items-center">
+        <MobileFilterSheet />
         {categories.map((category) => (
           <Button
             key={category.id}

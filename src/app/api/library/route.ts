@@ -3,7 +3,7 @@ import { db } from '@/lib/db'
 import { auth } from '@/auth'
 import { LibraryResourceStatus, LibraryResourceType } from '@prisma/client'
 import { getUserAccessInfo } from '@/lib/library-access'
-import { buildLibraryListWhere } from '@/lib/library/library-list-where'
+import { buildLibraryListWhere, parseLibraryFilterList } from '@/lib/library/library-list-where'
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,9 +12,16 @@ export async function GET(request: NextRequest) {
 
     const page = parseInt(searchParams.get('page') || '1')
     const limit = parseInt(searchParams.get('limit') || '12')
-    const type = searchParams.get('type') as LibraryResourceType | null
+    const validResourceTypes = new Set<string>(Object.values(LibraryResourceType))
+    const types = parseLibraryFilterList([
+      ...searchParams.getAll('types'),
+      ...searchParams.getAll('type'),
+    ]).filter((value): value is LibraryResourceType => validResourceTypes.has(value))
     const category = searchParams.get('category')
-    const level = searchParams.get('level')
+    const levels = parseLibraryFilterList([
+      ...searchParams.getAll('levels'),
+      ...searchParams.getAll('level'),
+    ])
     const language = searchParams.get('language')
     const search = searchParams.get('search')
     const sort = searchParams.get('sort') || 'newest'
@@ -59,9 +66,9 @@ export async function GET(request: NextRequest) {
 
     // Fetch all resources (including restricted) for display with access badges
     const allResourcesWhere = buildLibraryListWhere({
-      type,
+      types,
       category,
-      level,
+      levels,
       language,
       search,
       savedByUserId: savedOnly ? session?.user?.id ?? null : null,
