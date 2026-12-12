@@ -7,6 +7,7 @@ import { Video, FileText, Clock } from 'lucide-react'
 
 interface UpcomingLesson {
   id: string
+  courseId?: string | null
   courseTitle: string
   topic: string
   teacher: {
@@ -24,7 +25,7 @@ interface UpcomingLesson {
 interface UpcomingClassCardProps {
   lesson: UpcomingLesson | null
   onJoinClass?: (lessonId: string) => void
-  onViewMaterials?: (lessonId: string) => void
+  onViewMaterials?: (courseId?: string | null) => void
 }
 
 export function UpcomingClassCard({
@@ -98,7 +99,7 @@ export function UpcomingClassCard({
         <Button 
           variant="outline" 
           className="w-full"
-          onClick={() => onViewMaterials?.(lesson.id)}
+          onClick={() => onViewMaterials?.(lesson.courseId)}
         >
           <FileText className="mr-2 h-4 w-4" />
           Ver Materiales

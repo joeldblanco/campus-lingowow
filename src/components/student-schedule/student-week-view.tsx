@@ -13,7 +13,7 @@ interface StudentWeekViewProps {
   currentDate: Date
   lessons: StudentScheduleLesson[]
   onJoinClass?: (lessonId: string) => void
-  onViewMaterials?: (lessonId: string) => void
+  onViewMaterials?: (courseId?: string | null) => void
   onLessonClick?: (lesson: StudentScheduleLesson) => void
   isCompact?: boolean
 }
@@ -177,7 +177,7 @@ export function StudentWeekView({
             className="h-7 px-2 text-[10px] font-medium"
             onClick={(e) => {
               e.stopPropagation()
-              onViewMaterials?.(lesson.id)
+              onViewMaterials?.(lesson.courseId)
             }}
           >
             <FileText className="h-3 w-3 mr-1" />

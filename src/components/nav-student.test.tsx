@@ -28,4 +28,17 @@ describe('student navigation', () => {
     expect(screen.getByRole('link', { name: 'Tienda' })).toHaveAttribute('href', '/shop')
     expect(screen.getByRole('link', { name: 'Mensajes' })).toHaveAttribute('href', '/messages')
   })
+
+  it('includes Mis Exámenes and labels /settings/security as Seguridad', () => {
+    render(<NavStudent />)
+    expect(screen.getByRole('link', { name: 'Mis Exámenes' })).toHaveAttribute(
+      'href',
+      '/student/exams'
+    )
+    expect(screen.getByRole('link', { name: 'Seguridad' })).toHaveAttribute(
+      'href',
+      '/settings/security'
+    )
+    expect(screen.queryByRole('link', { name: 'Perfil' })).not.toBeInTheDocument()
+  })
 })
