@@ -7,9 +7,19 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet'
+import {
+  LibraryFilterPanel,
+  PROFICIENCY_LEVEL_GROUPS,
+} from '@/components/library/library-filter-panel'
 import { formatUserName } from '@/lib/utils/name-formatter'
 import {
   Select,
@@ -29,8 +39,6 @@ import {
   Sparkles,
   ChevronLeft,
   ChevronRight,
-  Globe,
-  Briefcase,
   Calendar,
   Image as ImageIcon,
   BarChart3,
@@ -43,6 +51,8 @@ import {
   Bookmark,
   Lock,
   Crown,
+  SlidersHorizontal,
+  X,
 } from 'lucide-react'
 import Link from 'next/link'
 import NextImage from 'next/image'
@@ -56,31 +66,6 @@ import type {
 import { RESOURCE_TYPE_LABELS, ACCESS_LEVEL_LABELS } from '@/lib/types/library'
 
 const defaultCategories = [{ id: 'all', slug: 'all', name: 'Todos los Recursos', icon: 'BookOpen' }]
-
-const resourceFormats: { id: LibraryResourceType; label: string; icon: string }[] = [
-  { id: 'ARTICLE', label: 'Artículo', icon: 'FileText' },
-  { id: 'VIDEO', label: 'Video', icon: 'Video' },
-  { id: 'PDF', label: 'PDF', icon: 'FileIcon' },
-  { id: 'AUDIO', label: 'Audio', icon: 'Headphones' },
-  { id: 'IMAGE', label: 'Imagen', icon: 'ImageIcon' },
-  { id: 'INFOGRAPHIC', label: 'Infografía', icon: 'BarChart3' },
-]
-
-const IconMap: Record<string, React.ComponentType<{ className?: string }>> = {
-  BookOpen,
-  FileText,
-  Video,
-  FileIcon,
-  Headphones,
-  ImageIcon,
-  BarChart3,
-  FileCode,
-  ClipboardList,
-  List,
-  File,
-  Globe,
-  Briefcase,
-}
 
 const getTypeIcon = (type: LibraryResourceType) => {
   const iconMap: Record<LibraryResourceType, React.ReactNode> = {
@@ -171,6 +156,7 @@ export default function LibraryPage() {
   })
   const [sortBy, setSortBy] = useState(searchParams.get('sort') || 'newest')
   const [savedOnly, setSavedOnly] = useState(false)
+  const [filterDrawerOpen, setFilterDrawerOpen] = useState(false)
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -199,11 +185,19 @@ export default function LibraryPage() {
       if (searchQuery) {
         params.set('search', searchQuery)
       }
-      if (selectedFormats.length === 1) {
-        params.set('type', selectedFormats[0])
+      if (selectedFormats.length > 0) {
+        params.set('types', selectedFormats.join(','))
       }
       if (selectedLevels.length > 0) {
-        params.set('level', selectedLevels[0])
+        const expandedLevels = selectedLevels.flatMap((group) =>
+          group
+            .split(',')
+            .map((level) => level.trim())
+            .filter(Boolean)
+        )
+        if (expandedLevels.length > 0) {
+          params.set('levels', expandedLevels.join(','))
+        }
       }
       if (language) {
         params.set('language', language)
@@ -249,12 +243,39 @@ export default function LibraryPage() {
     setSelectedFormats((prev) =>
       prev.includes(formatId) ? prev.filter((f) => f !== formatId) : [...prev, formatId]
     )
+    setPagination((prev) => ({ ...prev, page: 1 }))
   }
 
   const toggleLevel = (level: string) => {
     setSelectedLevels((prev) =>
       prev.includes(level) ? prev.filter((l) => l !== level) : [...prev, level]
     )
+    setPagination((prev) => ({ ...prev, page: 1 }))
+  }
+
+  const handleCategoryChange = (categoryId: string) => {
+    setSelectedCategory(categoryId)
+    setPagination((prev) => ({ ...prev, page: 1 }))
+  }
+
+  const handleLanguageChange = (nextLanguage: string) => {
+    setLanguage(nextLanguage)
+    setPagination((prev) => ({ ...prev, page: 1 }))
+  }
+
+  const handleSortChange = (nextSort: string) => {
+    setSortBy(nextSort)
+    setPagination((prev) => ({ ...prev, page: 1 }))
+  }
+
+  const clearAllFilters = () => {
+    setSelectedCategory('all')
+    setSelectedFormats([])
+    setSelectedLevels([])
+    setSearchQuery('')
+    setSavedOnly(false)
+    setLanguage('en')
+    setPagination((prev) => ({ ...prev, page: 1 }))
   }
 
   const handleSearch = (e: React.FormEvent) => {
@@ -277,113 +298,83 @@ export default function LibraryPage() {
     })),
   ]
 
+  const activeDrawerFilterCount =
+    (selectedCategory !== 'all' ? 1 : 0) + selectedLevels.length + selectedFormats.length
+
+  const activeCategoryLabel =
+    selectedCategory !== 'all'
+      ? allCategories.find((c) => c.id === selectedCategory)?.name || selectedCategory
+      : null
+
+  const activeFilterChips: { key: string; label: string; onRemove: () => void }[] = [
+    ...(activeCategoryLabel
+      ? [
+          {
+            key: `category-${selectedCategory}`,
+            label: activeCategoryLabel,
+            onRemove: () => handleCategoryChange('all'),
+          },
+        ]
+      : []),
+    ...selectedLevels.map((levelId) => ({
+      key: `level-${levelId}`,
+      label:
+        PROFICIENCY_LEVEL_GROUPS.find((group) => group.id === levelId)?.label || levelId,
+      onRemove: () => toggleLevel(levelId),
+    })),
+    ...selectedFormats.map((formatId) => ({
+      key: `format-${formatId}`,
+      label: RESOURCE_TYPE_LABELS[formatId] || formatId,
+      onRemove: () => toggleFormat(formatId),
+    })),
+    ...(searchQuery.trim()
+      ? [
+          {
+            key: 'search-query',
+            label: `Búsqueda: "${searchQuery.trim()}"`,
+            onRemove: () => {
+              setSearchQuery('')
+              setPagination((prev) => ({ ...prev, page: 1 }))
+            },
+          },
+        ]
+      : []),
+    ...(savedOnly
+      ? [
+          {
+            key: 'saved-only',
+            label: 'Guardados',
+            onRemove: () => {
+              setSavedOnly(false)
+              setPagination((prev) => ({ ...prev, page: 1 }))
+            },
+          },
+        ]
+      : []),
+  ]
+
+  const hasActiveFilters = activeFilterChips.length > 0
+
   return (
     <div className="flex flex-col min-h-screen">
       <Header compactOnMobile />
 
       <div className="flex flex-1">
         {/* Sidebar Navigation & Filters */}
-        <aside className="hidden lg:flex w-72 flex-col gap-8 border-r bg-background p-6 overflow-y-auto sticky top-16 h-[calc(100vh-64px)]">
-          {/* Categories */}
-          <div className="flex flex-col gap-4">
-            <div>
-              <h3 className="font-bold">Categorías</h3>
-              <p className="text-muted-foreground text-xs mt-1">Filtrar recursos por tema</p>
-            </div>
-            <div className="flex flex-col gap-2">
-              {allCategories.map((cat) => {
-                const Icon = IconMap[cat.icon] || BookOpen
-                const isSelected = selectedCategory === cat.id
-                return (
-                  <button
-                    key={cat.id}
-                    onClick={() => {
-                      setSelectedCategory(cat.id)
-                      setPagination((prev) => ({ ...prev, page: 1 }))
-                    }}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-colors ${
-                      isSelected
-                        ? 'bg-primary/10 text-primary font-medium'
-                        : 'hover:bg-muted text-muted-foreground'
-                    }`}
-                  >
-                    <Icon className="h-5 w-5" />
-                    <span className="text-sm">{cat.name}</span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Proficiency Level */}
-          <div className="flex flex-col gap-3">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
-              Nivel de Competencia
-            </h3>
-            <div className="space-y-3">
-              {[
-                { id: 'A1,A2', label: 'Principiante (A1-A2)' },
-                { id: 'B1,B2', label: 'Intermedio (B1-B2)' },
-                { id: 'C1,C2', label: 'Avanzado (C1-C2)' },
-              ].map((level) => (
-                <label key={level.id} className="flex items-center gap-3 cursor-pointer group">
-                  <Checkbox
-                    checked={selectedLevels.includes(level.id)}
-                    onCheckedChange={() => toggleLevel(level.id)}
-                  />
-                  <span className="text-sm group-hover:text-primary transition-colors">
-                    {level.label}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </div>
-
-          {/* Resource Type */}
-          <div className="flex flex-col gap-3">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
-              Formato
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {resourceFormats.map((format) => {
-                const Icon = IconMap[format.icon] || File
-                const isSelected = selectedFormats.includes(format.id)
-                return (
-                  <button
-                    key={format.id}
-                    onClick={() => toggleFormat(format.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                      isSelected
-                        ? 'bg-primary/10 text-primary border-primary/20'
-                        : 'bg-muted border-transparent hover:border-primary/50'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4" />
-                    {format.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Language Selector */}
-          <div className="mt-auto bg-muted/50 p-4 rounded-xl">
-            <Label className="text-xs font-medium text-muted-foreground mb-2 block">
-              Idioma de Aprendizaje
-            </Label>
-            <Select value={language} onValueChange={setLanguage}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {/* <SelectItem value="es">Español</SelectItem> */}
-                <SelectItem value="en">Inglés</SelectItem>
-                {/* <SelectItem value="fr">Francés</SelectItem>
-                <SelectItem value="de">Alemán</SelectItem>
-                <SelectItem value="ja">Japonés</SelectItem> */}
-              </SelectContent>
-            </Select>
-          </div>
+        <aside className="hidden lg:flex w-72 flex-col border-r bg-background p-6 overflow-y-auto sticky top-16 h-[calc(100vh-64px)]">
+          <LibraryFilterPanel
+            categories={allCategories}
+            selectedCategory={selectedCategory}
+            onSelectCategory={handleCategoryChange}
+            selectedLevels={selectedLevels}
+            onToggleLevel={toggleLevel}
+            selectedFormats={selectedFormats}
+            onToggleFormat={toggleFormat}
+            language={language}
+            onLanguageChange={handleLanguageChange}
+            showCategorySubtitle
+            className="flex-1"
+          />
         </aside>
 
         {/* Main Content Area */}
@@ -602,7 +593,80 @@ export default function LibraryPage() {
                     ? 'Todos los Recursos'
                     : 'Últimas Adiciones'}
               </h2>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Sheet open={filterDrawerOpen} onOpenChange={setFilterDrawerOpen}>
+                  <SheetTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label="Abrir filtros"
+                      className={`lg:hidden gap-2 rounded-full ${
+                        activeDrawerFilterCount > 0
+                          ? 'border-primary bg-primary/10 text-primary hover:bg-primary/15'
+                          : ''
+                      }`}
+                    >
+                      <SlidersHorizontal className="h-4 w-4" />
+                      <span>Filtros</span>
+                      {activeDrawerFilterCount > 0 && (
+                        <Badge
+                          variant="default"
+                          className="h-5 min-w-5 rounded-full px-1.5 text-[11px] leading-none"
+                        >
+                          {activeDrawerFilterCount}
+                        </Badge>
+                      )}
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent
+                    side="left"
+                    className="flex w-[85%] max-w-[340px] flex-col gap-0 p-0"
+                  >
+                    <SheetHeader className="shrink-0 border-b px-4 py-3.5 text-left">
+                      <SheetTitle>Filtros</SheetTitle>
+                      <SheetDescription className="sr-only">
+                        Filtra los recursos de la biblioteca por categoría, nivel de competencia,
+                        formato e idioma
+                      </SheetDescription>
+                    </SheetHeader>
+                    <div className="flex-1 overflow-y-auto px-4 py-4">
+                      <LibraryFilterPanel
+                        categories={allCategories}
+                        selectedCategory={selectedCategory}
+                        onSelectCategory={handleCategoryChange}
+                        selectedLevels={selectedLevels}
+                        onToggleLevel={toggleLevel}
+                        selectedFormats={selectedFormats}
+                        onToggleFormat={toggleFormat}
+                        language={language}
+                        onLanguageChange={handleLanguageChange}
+                      />
+                    </div>
+                    <div className="flex shrink-0 items-center gap-3 border-t bg-background px-4 py-3.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="flex-1 rounded-full"
+                        onClick={clearAllFilters}
+                      >
+                        Limpiar filtros
+                      </Button>
+                      <Button
+                        type="button"
+                        className="flex-1 rounded-full"
+                        onClick={() => setFilterDrawerOpen(false)}
+                      >
+                        {loading
+                          ? 'Ver resultados'
+                          : `Ver ${pagination.total} ${
+                              pagination.total === 1 ? 'resultado' : 'resultados'
+                            }`}
+                      </Button>
+                    </div>
+                  </SheetContent>
+                </Sheet>
+
                 <Button
                   type="button"
                   variant={savedOnly ? 'default' : 'outline'}
@@ -621,7 +685,7 @@ export default function LibraryPage() {
                   <span className="text-xs font-medium text-muted-foreground pl-2">
                     Ordenar por:
                   </span>
-                  <Select value={sortBy} onValueChange={setSortBy}>
+                  <Select value={sortBy} onValueChange={handleSortChange}>
                     <SelectTrigger className="border-none shadow-none w-auto">
                       <SelectValue />
                     </SelectTrigger>
@@ -635,6 +699,41 @@ export default function LibraryPage() {
                 </div>
               </div>
             </div>
+
+            {/* Active Filter Chips */}
+            {hasActiveFilters && (
+              <div
+                className="mb-6 flex flex-wrap items-center gap-2"
+                aria-label="Filtros activos"
+              >
+                {activeFilterChips.map((chip) => (
+                  <Badge
+                    key={chip.key}
+                    variant="secondary"
+                    className="gap-1.5 rounded-full py-1 pl-3 pr-1.5 text-xs font-medium"
+                  >
+                    <span>{chip.label}</span>
+                    <button
+                      type="button"
+                      onClick={chip.onRemove}
+                      aria-label={`Quitar filtro ${chip.label}`}
+                      className="rounded-full p-0.5 hover:bg-muted-foreground/20 transition-colors"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ))}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearAllFilters}
+                  className="h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  Limpiar filtros
+                </Button>
+              </div>
+            )}
 
             {loading ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -698,12 +797,42 @@ export default function LibraryPage() {
                 ))}
               </div>
             ) : (
-              <div className="text-center py-12">
+              <div className="text-center py-12 px-4 rounded-2xl border bg-muted/20">
                 <BookOpen className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <h3 className="text-lg font-semibold mb-2">No hay recursos disponibles</h3>
-                <p className="text-muted-foreground">
-                  Aún no se han publicado recursos. ¡Vuelve pronto!
-                </p>
+                {hasActiveFilters ? (
+                  <>
+                    <h3 className="text-lg font-semibold mb-2">No se encontraron recursos</h3>
+                    <p className="text-muted-foreground mb-4">
+                      No hay recursos que coincidan con los filtros seleccionados.
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
+                      {activeFilterChips.map((chip) => (
+                        <Badge
+                          key={`empty-${chip.key}`}
+                          variant="outline"
+                          className="rounded-full px-3 py-1 text-xs"
+                        >
+                          {chip.label}
+                        </Badge>
+                      ))}
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={clearAllFilters}
+                      className="rounded-full px-6"
+                    >
+                      Limpiar filtros
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <h3 className="text-lg font-semibold mb-2">No hay recursos disponibles</h3>
+                    <p className="text-muted-foreground">
+                      Aún no se han publicado recursos. ¡Vuelve pronto!
+                    </p>
+                  </>
+                )}
               </div>
             )}
 
