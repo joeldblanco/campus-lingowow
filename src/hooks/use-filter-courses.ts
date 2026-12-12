@@ -1,5 +1,5 @@
 import { useShopStore } from '@/stores/useShopStore'
-import { useEffect, useState, useMemo } from 'react'
+import { useCallback, useEffect, useState, useMemo } from 'react'
 import { getProducts, getPlans } from '@/lib/actions/commercial'
 import { Course, Merge, Product } from '@/types/shop'
 
@@ -12,12 +12,13 @@ export function useFilterCourses() {
   const itemsPerPage = useShopStore((state) => state.itemsPerPage)
   const [courses, setCourses] = useState<Array<Merge<Product, Course>>>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    const loadCourses = async () => {
-      try {
-        setLoading(true)
-        const [products, plans] = await Promise.all([getProducts({ isActive: true }), getPlans()])
+  const loadCourses = useCallback(async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      const [products, plans] = await Promise.all([getProducts({ isActive: true }), getPlans()])
 
         // Transform database products to merged Product & Course format
         const transformedCourses: Array<Merge<Product, Course>> = products.map((product) => ({
@@ -87,16 +88,18 @@ export function useFilterCourses() {
         }))
 
         setCourses(transformedCourses)
-      } catch (error) {
-        console.error('Error loading courses:', error)
+      } catch (err) {
+        console.error('Error loading courses:', err)
         setCourses([])
+        setError('No pudimos cargar los productos en este momento. Por favor, intenta de nuevo.')
       } finally {
         setLoading(false)
       }
-    }
-
-    loadCourses()
   }, [])
+
+  useEffect(() => {
+    loadCourses()
+  }, [loadCourses])
 
   // Filter, sort and paginate courses
   const { filteredCourses, paginatedCourses, totalPages } = useMemo(() => {
@@ -205,5 +208,7 @@ export function useFilterCourses() {
     totalPages,
     totalResults: filteredCourses.length,
     loading,
+    error,
+    retry: loadCourses,
   }
 }

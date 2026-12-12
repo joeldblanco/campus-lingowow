@@ -10,10 +10,14 @@ export const metadata: Metadata = {
   description: 'Explora nuestros cursos de idiomas y comienza tu aprendizaje',
 }
 
-export default async function CoursesPage() {
+async function CoursesList() {
   const session = await auth()
   const courses = await getCoursesForPublicView(session?.user?.id)
 
+  return <CoursesContainer courses={courses} isAuthenticated={!!session?.user} />
+}
+
+export default function CoursesPage() {
   return (
     <div className="container mx-auto px-4 py-8">
       <div className="mb-8">
@@ -24,7 +28,7 @@ export default async function CoursesPage() {
       </div>
 
       <Suspense fallback={<CoursesLoadingSkeleton />}>
-        <CoursesContainer courses={courses} isAuthenticated={!!session?.user} />
+        <CoursesList />
       </Suspense>
     </div>
   )
