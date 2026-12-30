@@ -1,8 +1,9 @@
 'use client'
 
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import Header from '@/components/public-components/header'
 import Footer from '@/components/public-components/footer'
+import { FetchErrorAlert } from '@/components/shared/fetch-error-alert'
 import { Button } from '@/components/ui/button'
 import { CheckCircle, ChevronDown, Loader2, ShieldCheck } from 'lucide-react'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -35,6 +36,7 @@ export default function PricingPage() {
   const [plans, setPlans] = useState<PlanWithFeatures[]>([])
   const [product, setProduct] = useState<{ id: string; name: string; description: string | null; image: string | null } | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [uniqueFeatures, setUniqueFeatures] = useState<string[]>([])
   const [selectedLanguage, setSelectedLanguage] = useState<string>('en')
   const [billingView, setBillingView] = useState<BillingView>(DEFAULT_BILLING_VIEW)
@@ -99,52 +101,54 @@ export default function PricingPage() {
     router.push('/shop/cart/checkout')
   }
 
-  useEffect(() => {
-    const fetchPlans = async () => {
-      try {
-        setLoading(true)
-        let fetchedPlans: PlanWithFeatures[] = []
+  const fetchPlans = useCallback(async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      let fetchedPlans: PlanWithFeatures[] = []
 
-        if (!productId) {
-          setLoading(false)
-          return
-        }
+      if (!productId) {
+        setLoading(false)
+        return
+      }
 
-        fetchedPlans = await getPricingPlansForProduct(productId)
-        // Fetch product info
-        const products = await getProducts({ isActive: true })
-        const foundProduct = products.find(p => p.id === productId)
-        if (foundProduct) {
-          setProduct({
-            id: foundProduct.id,
-            name: foundProduct.name,
-            description: foundProduct.description,
-            image: foundProduct.image,
+      fetchedPlans = await getPricingPlansForProduct(productId)
+      // Fetch product info
+      const products = await getProducts({ isActive: true })
+      const foundProduct = products.find(p => p.id === productId)
+      if (foundProduct) {
+        setProduct({
+          id: foundProduct.id,
+          name: foundProduct.name,
+          description: foundProduct.description,
+          image: foundProduct.image,
+        })
+      }
+
+      setPlans(fetchedPlans)
+
+      // Extract unique feature names for the table
+      const featureSet = new Set<string>()
+      fetchedPlans.forEach((plan) => {
+        if (plan.features) {
+          plan.features.forEach((pf) => {
+            if (pf.feature?.name) featureSet.add(pf.feature.name)
           })
         }
+      })
+      setUniqueFeatures(Array.from(featureSet).sort())
 
-        setPlans(fetchedPlans)
-
-        // Extract unique feature names for the table
-        const featureSet = new Set<string>()
-        fetchedPlans.forEach((plan) => {
-          if (plan.features) {
-            plan.features.forEach((pf) => {
-              if (pf.feature?.name) featureSet.add(pf.feature.name)
-            })
-          }
-        })
-        setUniqueFeatures(Array.from(featureSet).sort())
-
-      } catch (error) {
-        console.error("Failed to fetch plans", error)
-      } finally {
-        setLoading(false)
-      }
+    } catch (err) {
+      console.error("Failed to fetch plans", err)
+      setError('No pudimos cargar los planes en este momento. Por favor, intenta de nuevo.')
+    } finally {
+      setLoading(false)
     }
-
-    fetchPlans()
   }, [productId])
+
+  useEffect(() => {
+    fetchPlans()
+  }, [fetchPlans])
 
   return (
     <div className="min-h-screen bg-background-light dark:bg-background-dark flex flex-col">
@@ -214,6 +218,14 @@ export default function PricingPage() {
             {loading ? (
               <div className="flex justify-center py-20">
                 <Loader2 className="h-10 w-10 animate-spin text-primary" />
+              </div>
+            ) : error ? (
+              <div className="max-w-2xl mx-auto py-8">
+                <FetchErrorAlert
+                  title="No pudimos cargar los planes"
+                  description={error}
+                  onRetry={fetchPlans}
+                />
               </div>
             ) : (
               <div className={`grid grid-cols-1 md:grid-cols-${Math.min(visiblePlans.length, 3)} gap-8 items-start justify-center`}>
