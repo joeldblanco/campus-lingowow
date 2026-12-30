@@ -11,7 +11,7 @@ interface StudentDayViewProps {
   lessons: StudentScheduleLesson[]
   currentLesson?: StudentScheduleLesson
   onJoinClass?: (lessonId: string) => void
-  onViewMaterials?: (lessonId: string) => void
+  onViewMaterials?: (courseId?: string | null) => void
   onLessonClick?: (lesson: StudentScheduleLesson) => void
 }
 
@@ -72,7 +72,7 @@ export function StudentDayView({
             <Button
               variant="outline"
               className="flex-1 md:flex-none"
-              onClick={() => onViewMaterials?.(currentLesson.id)}
+              onClick={() => onViewMaterials?.(currentLesson.courseId)}
             >
               <FileText className="h-4 w-4 mr-2" />
               Materiales
@@ -151,7 +151,7 @@ export function StudentDayView({
             className="h-9 px-3 text-xs font-bold"
             onClick={(e) => {
               e.stopPropagation()
-              onViewMaterials?.(lesson.id)
+              onViewMaterials?.(lesson.courseId)
             }}
           >
             <FileText className="h-4 w-4 mr-1" />

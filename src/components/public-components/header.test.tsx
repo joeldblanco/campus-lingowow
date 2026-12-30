@@ -1,103 +1,148 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import Header from './header'
 
-const mockUsePathname = vi.fn(() => '/library')
-const mockUseSession = vi.fn<() => { data: unknown }>(() => ({ data: null }))
-
-vi.mock('next/navigation', () => ({
-  usePathname: () => mockUsePathname(),
+const { useSession, usePathname, useShopStore } = vi.hoisted(() => ({
+  useSession: vi.fn(),
+  usePathname: vi.fn(),
+  useShopStore: vi.fn(),
 }))
 
-vi.mock('next-auth/react', () => ({
-  useSession: () => mockUseSession(),
-}))
-
+vi.mock('next-auth/react', () => ({ useSession }))
+vi.mock('next/navigation', () => ({ usePathname }))
 vi.mock('next/image', () => ({
-  default: ({ alt, ...props }: { alt: string; src: string }) => (
+  default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => (
     // eslint-disable-next-line @next/next/no-img-element
-    <img alt={alt} {...props} />
+    <img {...props} alt={props.alt ?? ''} />
   ),
 }))
-
+vi.mock('@/stores/useShopStore', () => ({ useShopStore }))
 vi.mock('@/components/shop/cart/cart-drawer', () => ({
   CartDrawer: () => null,
 }))
-
-vi.mock('@/stores/useShopStore', () => ({
-  useShopStore: () => ({
-    cart: [],
-    isCartDrawerOpen: false,
-    setCartDrawerOpen: vi.fn(),
-  }),
+vi.mock('@/components/filters/mobile-filter-sheet', () => ({
+  MobileFilterSheet: () => <button type="button">Filters</button>,
 }))
 
-import Header from './header'
+describe('Header accessibility and mobile Sheet drawer', () => {
+  const setCartDrawerOpen = vi.fn()
 
-describe('Public Header mobile navigation sheet', () => {
   beforeEach(() => {
-    mockUsePathname.mockReturnValue('/library')
-    mockUseSession.mockReturnValue({ data: null })
+    vi.clearAllMocks()
+    useSession.mockReturnValue({ data: null })
+    usePathname.mockReturnValue('/')
+    useShopStore.mockReturnValue({
+      cart: [],
+      isCartDrawerOpen: false,
+      setCartDrawerOpen,
+    })
   })
 
-  it('renders the Spanish mobile menu trigger on /shop and opens site navigation instead of shop filters', () => {
-    mockUsePathname.mockReturnValue('/shop')
+  it('provides accessible names for cart and mobile menu triggers and avoids nested button inside link', () => {
+    const { container } = render(<Header />)
+
+    expect(
+      screen.getByRole('button', { name: 'Carrito de compras' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Abrir menú de navegación' })
+    ).toBeInTheDocument()
+
+    // No <button> nested inside <a>
+    expect(container.querySelectorAll('a button')).toHaveLength(0)
+
+    // Auth actions render as native links
+    expect(
+      screen.getByRole('link', { name: 'Iniciar Sesión' })
+    ).toHaveAttribute('href', '/auth/signin')
+    expect(
+      screen.getByRole('link', { name: 'Prueba Gratuita' })
+    ).toHaveAttribute('href', '/demo')
+  })
+
+  it('announces cart item count in the cart button accessible name when cart is non-empty', () => {
+    useShopStore.mockReturnValue({
+      cart: [{ id: '1' }, { id: '2' }],
+      isCartDrawerOpen: false,
+      setCartDrawerOpen,
+    })
+
     render(<Header />)
 
-    const menuButton = screen.getByRole('button', { name: 'Abrir menú' })
-    expect(menuButton).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Toggle filters/i })).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Carrito de compras (2 artículos)' })
+    ).toBeInTheDocument()
+  })
 
-    fireEvent.click(menuButton)
+  it('opens the right-side mobile Sheet drawer with all 6 links and auth actions, and closes on link click or Escape', () => {
+    render(<Header />)
 
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText('Menú')).toBeInTheDocument()
+    const trigger = screen.getByRole('button', {
+      name: 'Abrir menú de navegación',
+    })
+    fireEvent.click(trigger)
+
+    const dialog = screen.getByRole('dialog', { name: 'Menú de navegación' })
+    expect(dialog).toBeInTheDocument()
 
     const expectedLinks = [
-      { label: 'Inicio', href: '/' },
-      { label: 'Cursos', href: '/courses' },
-      { label: 'Método', href: '/method' },
-      { label: 'Precios', href: '/shop' },
-      { label: 'Biblioteca', href: '/library' },
-      { label: 'Contacto', href: '/contact' },
+      ['Inicio', '/'],
+      ['Cursos', '/courses'],
+      ['Método', '/method'],
+      ['Precios', '/shop'],
+      ['Biblioteca', '/library'],
+      ['Contacto', '/contact'],
+      ['Iniciar Sesión', '/auth/signin'],
+      ['Prueba Gratuita', '/demo'],
     ]
 
-    for (const { label, href } of expectedLinks) {
-      const link = within(dialog).getByRole('link', { name: label })
-      expect(link).toHaveAttribute('href', href)
+    for (const [label, href] of expectedLinks) {
+      expect(within(dialog).getByRole('link', { name: label })).toHaveAttribute(
+        'href',
+        href
+      )
     }
 
-    // Active route highlighting on /shop -> Precios
-    expect(within(dialog).getByRole('link', { name: 'Precios' })).toHaveAttribute(
-      'aria-current',
-      'page'
-    )
+    // No nested <button> inside <a> in the drawer either
+    expect(dialog.querySelectorAll('a button')).toHaveLength(0)
 
-    // Logged-out CTA buttons inside drawer
-    expect(within(dialog).getByRole('link', { name: 'Iniciar Sesión' })).toHaveAttribute(
-      'href',
-      '/auth/signin'
-    )
-    expect(within(dialog).getByRole('link', { name: 'Prueba Gratuita' })).toHaveAttribute(
-      'href',
-      '/demo'
-    )
+    // Clicking a link closes the drawer
+    fireEvent.click(within(dialog).getByRole('link', { name: 'Cursos' }))
+    expect(
+      screen.queryByRole('dialog', { name: 'Menú de navegación' })
+    ).not.toBeInTheDocument()
+
+    // Re-open and close with Escape
+    fireEvent.click(trigger)
+    expect(
+      screen.getByRole('dialog', { name: 'Menú de navegación' })
+    ).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(
+      screen.queryByRole('dialog', { name: 'Menú de navegación' })
+    ).not.toBeInTheDocument()
   })
 
-  it('shows Dashboard CTA when a user session is active and closes when a nav link is clicked', () => {
-    mockUsePathname.mockReturnValue('/library')
-    mockUseSession.mockReturnValue({ data: { user: { id: 'u1', name: 'Ana' } } })
+  it('renders Dashboard link as a single native link for authenticated sessions', () => {
+    useSession.mockReturnValue({
+      data: { user: { name: 'Estudiante' } },
+    })
 
-    render(<Header />)
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir menú' }))
+    const { container } = render(<Header />)
 
-    const dialog = screen.getByRole('dialog')
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'href',
+      '/dashboard'
+    )
+    expect(container.querySelectorAll('a button')).toHaveLength(0)
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Abrir menú de navegación' })
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Menú de navegación' })
     expect(within(dialog).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
       'href',
       '/dashboard'
     )
-    expect(within(dialog).queryByRole('link', { name: 'Iniciar Sesión' })).not.toBeInTheDocument()
-
-    fireEvent.click(within(dialog).getByRole('link', { name: 'Cursos' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

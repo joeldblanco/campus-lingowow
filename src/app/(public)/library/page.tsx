@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react'
 import Header from '@/components/public-components/header'
 import Footer from '@/components/public-components/footer'
 import { Button } from '@/components/ui/button'
+import { FetchErrorAlert } from '@/components/shared/fetch-error-alert'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -138,6 +139,7 @@ export default function LibraryPage() {
   const [featuredResource, setFeaturedResource] = useState<LibraryResource | null>(null)
   const [categories, setCategories] = useState<LibraryCategory[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [pagination, setPagination] = useState({
     page: 1,
     limit: 12,
@@ -161,10 +163,11 @@ export default function LibraryPage() {
   const fetchCategories = useCallback(async () => {
     try {
       const response = await fetch('/api/library/categories')
-      if (response.ok) {
-        const data = await response.json()
-        setCategories(data)
+      if (!response.ok) {
+        throw new Error(`HTTP error ${response.status}`)
       }
+      const data = await response.json()
+      setCategories(data)
     } catch (error) {
       console.error('Error fetching categories:', error)
     }
@@ -172,6 +175,7 @@ export default function LibraryPage() {
 
   const fetchResources = useCallback(async () => {
     setLoading(true)
+    setError(null)
     try {
       const params = new URLSearchParams()
       params.set('page', pagination.page.toString())
@@ -207,15 +211,18 @@ export default function LibraryPage() {
       }
 
       const response = await fetch(`/api/library?${params.toString()}`)
-      if (response.ok) {
-        const data: LibraryResourcesResponse = await response.json()
-        setResources(data.resources)
-        setPopularResources(data.popularResources)
-        setFeaturedResource(data.featuredResource)
-        setPagination(data.pagination)
+      if (!response.ok) {
+        throw new Error(`HTTP error ${response.status}`)
       }
-    } catch (error) {
-      console.error('Error fetching resources:', error)
+      const data: LibraryResourcesResponse = await response.json()
+      setResources(data.resources)
+      setPopularResources(data.popularResources)
+      setFeaturedResource(data.featuredResource)
+      setPagination(data.pagination)
+    } catch (err) {
+      console.error('Error fetching resources:', err)
+      setResources([])
+      setError('No pudimos cargar los recursos de la biblioteca. Por favor, intenta de nuevo.')
     } finally {
       setLoading(false)
     }
@@ -749,6 +756,14 @@ export default function LibraryPage() {
                   </Card>
                 ))}
               </div>
+            ) : error ? (
+              <div className="py-6">
+                <FetchErrorAlert
+                  title="No pudimos cargar los recursos"
+                  description={error}
+                  onRetry={fetchResources}
+                />
+              </div>
             ) : resources.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                 {resources.map((resource) => (
@@ -837,7 +852,7 @@ export default function LibraryPage() {
             )}
 
             {/* Pagination */}
-            {pagination.totalPages > 1 && (
+            {!error && pagination.totalPages > 1 && (
               <div className="mt-12 flex items-center justify-center gap-2">
                 <Button
                   variant="outline"

@@ -42,6 +42,7 @@ export function StudentSchedule({ initialData }: StudentScheduleProps) {
   )
   const [upcomingLesson, setUpcomingLesson] = useState<{
     id: string
+    courseId: string | null
     courseTitle: string
     topic: string
     teacher: { id: string; name: string; lastName: string | null; image: string | null }
@@ -131,11 +132,11 @@ export function StudentSchedule({ initialData }: StudentScheduleProps) {
 
   // Handlers
   const handleJoinClass = (lessonId: string) => {
-    openClassroomWindow(`/classroom?lessonId=${lessonId}`)
+    openClassroomWindow(`/classroom?classId=${lessonId}`)
   }
 
-  const handleViewMaterials = (lessonId: string) => {
-    router.push(`/courses/materials?lessonId=${lessonId}`)
+  const handleViewMaterials = (courseId?: string | null) => {
+    router.push(courseId ? `/my-courses/${courseId}` : '/my-courses')
   }
 
   const handleBookLesson = () => {
