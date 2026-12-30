@@ -7,9 +7,10 @@ import {
   Video,
   Shapes,
   Library,
-  UserRound,
+  Shield,
   BookOpen,
   Calendar,
+  ClipboardList,
 } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState, useMemo, useCallback } from 'react'
@@ -66,7 +67,7 @@ export function NavStudent() {
   const isActivitiesActive = pathname.startsWith('/activities')
   const isLibraryActive = pathname.startsWith('/library')
   const isShopActive = pathname === '/shop'
-  const isProfileActive = pathname.startsWith('/settings')
+  const isSecurityActive = pathname.startsWith('/settings')
 
   const itemClass =
     'font-lexend rounded-xl px-3 py-2.5 h-auto border border-transparent hover:bg-slate-100/70 dark:hover:bg-slate-800/30 hover:text-slate-900 dark:hover:text-white data-[active=true]:bg-primary/8 data-[active=true]:border-primary/20 data-[active=true]:text-primary data-[active=true]:hover:bg-primary/12 transition-all duration-200'
@@ -93,6 +94,7 @@ export function NavStudent() {
           {[
             { label: 'Mi curso', href: '/my-courses', icon: BookOpen },
             { label: 'Horario', href: '/schedule', icon: Calendar },
+            { label: 'Mis Exámenes', href: '/student/exams', icon: ClipboardList },
           ].map(({ label, href, icon: Icon }) => (
             <SidebarMenuItem key={href}>
               <SidebarMenuButton
@@ -189,17 +191,17 @@ export function NavStudent() {
             </SidebarMenuButton>
           </SidebarMenuItem>
 
-          {/* Perfil */}
+          {/* Seguridad */}
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip="Perfil"
-              isActive={isProfileActive}
+              tooltip="Seguridad"
+              isActive={isSecurityActive}
               asChild
               className={itemClass}
             >
               <Link href="/settings/security" className="flex items-center gap-3 w-full">
-                <UserRound className="!w-5 !h-5 shrink-0" />
-                <span className="text-sm font-medium">Perfil</span>
+                <Shield className="!w-5 !h-5 shrink-0" />
+                <span className="text-sm font-medium">Seguridad</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
