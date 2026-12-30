@@ -18,7 +18,7 @@ interface LessonDetailsDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onJoinClass?: (lessonId: string) => void
-  onViewMaterials?: (lessonId: string) => void
+  onViewMaterials?: (courseId?: string | null) => void
   onContactTeacher?: (email: string) => void
   onRescheduleSuccess?: () => void
 }
@@ -172,7 +172,7 @@ export function LessonDetailsDialog({
                 <Button
                   variant="outline"
                   className="flex-1"
-                  onClick={() => onViewMaterials?.(lesson.id)}
+                  onClick={() => onViewMaterials?.(lesson.courseId)}
                 >
                   <FileText className="h-4 w-4 mr-2" />
                   Materiales

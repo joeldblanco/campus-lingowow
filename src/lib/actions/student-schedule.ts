@@ -32,6 +32,7 @@ type BookingWithRelations = Prisma.ClassBookingGetPayload<{
       include: {
         course: {
           select: {
+            id: true
             title: true
             level: true
           }
@@ -61,6 +62,7 @@ type UpcomingBookingWithRelations = Prisma.ClassBookingGetPayload<{
       include: {
         course: {
           select: {
+            id: true
             title: true
           }
         }
@@ -71,6 +73,7 @@ type UpcomingBookingWithRelations = Prisma.ClassBookingGetPayload<{
 
 export interface StudentScheduleLesson {
   id: string
+  courseId: string | null
   courseTitle: string
   courseLevel: string
   teacher: {
@@ -167,6 +170,7 @@ export async function getStudentScheduleData(startDate: Date, endDate: Date) {
           include: {
             course: {
               select: {
+                id: true,
                 title: true,
                 level: true,
               },
@@ -215,6 +219,7 @@ export async function getStudentScheduleData(startDate: Date, endDate: Date) {
 
       return {
         id: booking.id,
+        courseId: booking.enrollment?.course?.id ?? booking.enrollment?.courseId ?? null,
         courseTitle: courseName,
         courseLevel: booking.enrollment?.course?.level || '',
         teacher: {
@@ -327,6 +332,7 @@ export async function getUpcomingLesson() {
           include: {
             course: {
               select: {
+                id: true,
                 title: true,
               },
             },
@@ -368,6 +374,10 @@ export async function getUpcomingLesson() {
       success: true,
       data: {
         id: upcomingBooking.id,
+        courseId:
+          (upcomingBooking as UpcomingBookingWithRelations).enrollment?.course?.id ??
+          (upcomingBooking as UpcomingBookingWithRelations).enrollment?.courseId ??
+          null,
         courseTitle: (upcomingBooking as UpcomingBookingWithRelations).enrollment?.course?.title || 'Clase',
         topic: upcomingBooking.notes || 'Próxima clase',
         teacher: {
